@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>智慧养老 - 个人健康保险库</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        :root { --primary: #3498db; --success: #2ecc71; --warning: #e67e22; --danger: #e74c3c; --dark: #2c3e50; }
+        body { font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif; background: #ebf0f5; margin: 0; padding: 0; color: var(--dark); }
+
+        /* 顶部美化导航 */
+        .navbar { background: linear-gradient(135deg, var(--primary), #2980b9); color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 15px rgba(0,0,0,0.1); }
+        .user-info { display: flex; align-items: center; gap: 10px; cursor: pointer; position: relative; }
+        .avatar { width: 35px; height: 35px; background: rgba(255,255,255,0.2); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+
+        /* 下拉菜单 */
+        .dropdown { display: none; position: absolute; right: 0; top: 45px; background: white; border-radius: 10px; box-shadow: 0 5px 20px rgba(0,0,0,0.2); width: 160px; overflow: hidden; z-index: 1000; }
+        .dropdown a { display: block; padding: 12px; color: var(--dark); text-decoration: none; font-size: 14px; transition: 0.2s; border-bottom: 1px solid #eee; }
+        .dropdown a:hover { background: #f8f9fa; color: var(--primary); }
+
+        .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+
+        /* 快捷功能区：把按钮放进这里，进页面就能看到 */
+        .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 25px; }
+        .action-card { background: white; padding: 20px; border-radius: 15px; text-align: center; cursor: pointer; transition: 0.3s; box-shadow: 0 4px 6px rgba(0,0,0,0.05); border: 1px solid rgba(0,0,0,0.02); }
+        .action-card:hover { transform: translateY(-5px); box-shadow: 0 8px 15px rgba(0,0,0,0.1); }
+        .action-card i { font-size: 28px; display: block; margin-bottom: 8px; }
+        .btn-qr { border-left: 5px solid var(--primary); }
+        .btn-ref { border-left: 5px solid var(--success); }
+
+        /* 记录卡片美化 */
+        .medical-card { background: white; border-radius: 18px; padding: 20px; margin-bottom: 20px; position: relative; overflow: hidden; box-shadow: 0 6px 18px rgba(0,0,0,0.06); }
+        .card-tag { position: absolute; top: 0; right: 0; padding: 5px 15px; font-size: 12px; font-weight: bold; border-bottom-left-radius: 15px; }
+        .tag-normal { background: #eafaf1; color: var(--success); }
+
+        .hash-box { background: #f4f7f9; border-radius: 8px; padding: 12px; margin-top: 15px; font-family: monospace; font-size: 11px; color: var(--primary); word-break: break-all; border: 1px solid #e1e8ed; }
+
+        /* 进度条美化 */
+        .quota-container { background: #fffdf5; border: 1px solid #fcf0c0; border-radius: 12px; padding: 15px; margin: 15px 0; }
+        .bar-bg { background: #e9ecef; height: 10px; border-radius: 5px; margin: 8px 0; overflow: hidden; }
+        .bar-fill { height: 100%; border-radius: 5px; transition: 0.6s cubic-bezier(0.4, 0, 0.2, 1); }
+
+        /* 弹窗样式 */
+        .modal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:2000; backdrop-filter: blur(4px); }
+        .modal-body { background:white; width:85%; max-width:350px; margin:100px auto; padding:25px; border-radius:20px; text-align:center; position:relative; }
+        .quantity-input { width: 100px; font-size: 24px; padding: 10px; text-align: center; border: 2px solid var(--primary); border-radius: 10px; margin: 15px 0; }
+    </style>
+</head>
+<body>
+
+<div id="audit-modal" class="modal">
+    <div class="modal-body">
+        <h3 style="color:var(--danger);">⚠️ 购药超量预警</h3>
+        <p style="font-size:14px; color:#666;">检测到您本次购买已超过月度配额，根据医保合规要求，需提交补充说明由主治医生审核。</p>
+        <textarea id="audit-reason" placeholder="请详细说明超量原因（如：病情加重、丢失补药等）..." rows="4" style="width:100%; box-sizing:border-box; margin-top:10px;"></textarea>
+        <button onclick="submitToAudit()" style="width:100%; margin-top:15px; padding:15px; background:var(--primary); color:white; border:none; border-radius:12px; font-weight:bold;">提交医生审核</button>
+        <button onclick="document.getElementById('audit-modal').style.display='none'" style="margin-top:10px; background:none; border:none; color:#bbb;">放弃购买</button>
+    </div>
+</div>
+
+<div class="navbar">
+    <div style="font-weight: 200; letter-spacing: 1px;">HEALTH<b style="font-weight: 900;">CHAIN</b></div>
+    <div class="user-info" onclick="toggleDropdown(event)">
+        <div class="avatar" id="avatar-char">用</div>
+        <span id="nav-user-name">患者用户</span>
+        <div class="dropdown" id="userDropdown">
+            <a href="javascript:void(0)" onclick="forceInputIdCard()">✏️ 修改身份信息</a>
+            <a href="javascript:void(0)" onclick="logout()" style="color:var(--danger);">🚪 退出登录</a>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+    <div class="action-grid">
+        <div class="action-card btn-qr" onclick="showMyQR()">
+            <i>🔍</i>
+            <span style="font-weight:bold; color:var(--primary);">我的健康码</span>
+            <small style="display:block; font-size:10px; color:#999; margin-top:4px;">医生扫码查询</small>
+        </div>
+        <div class="action-card btn-ref" onclick="loadMyRecords()">
+            <i>🔄</i>
+            <span style="font-weight:bold; color:var(--success);">刷新数据</span>
+            <small style="display:block; font-size:10px; color:#999; margin-top:4px;">同步链上记录</small>
+        </div>
+    </div>
+
+    <div id="record-list">
+    </div>
+</div>
+
+<div id="qr-modal" class="modal" onclick="this.style.display='none'">
+    <div class="modal-body" onclick="event.stopPropagation()">
+        <h3 style="margin:0 0 10px 0;">电子健康识别码</h3>
+        <p style="font-size:13px; color:#666; margin-bottom:20px;">请向医生出示，快速调取配额记录</p>
+        <div id="qrcode" style="display:flex; justify-content:center;"></div>
+        <button onclick="document.getElementById('qr-modal').style.display='none'" style="margin-top:25px; width:100%; padding:12px; border-radius:10px; border:none; background:var(--primary); color:white; font-weight:bold;">关闭</button>
+    </div>
+</div>
+
+<div id="pay-modal" class="modal">
+    <div class="modal-body">
+        <h3 style="margin-top:0;">购药订单确认</h3>
+        <p id="pay-med-name" style="font-size:18px; font-weight:bold; color:var(--warning);"></p>
+        <div style="background:#f8f9fa; padding:15px; border-radius:15px; margin:15px 0;">
+            <p style="margin:0; font-size:13px;">请输入购买数量 (盒)：</p>
+            <input type="number" id="buy-quantity" class="quantity-input" value="1">
+            <p style="margin:5px 0 0 0; font-size:12px; color:#999;">本月剩余限额：<b id="modal-remain-val">0</b> 盒</p>
+        </div>
+        <div style="text-align:left; font-size:14px; margin-bottom:20px;">
+            <label style="display:block; margin:10px 0;"><input type="radio" name="ship" value="自提" checked> 🏥 到店自提 (免邮)</label>
+            <label style="display:block; margin:10px 0;"><input type="radio" name="ship" value="快递"> 🚚 顺丰快递 (+10元)</label>
+        </div>
+        <button onclick="finalProcess()" style="width:100%; padding:15px; background:var(--success); color:white; border:none; border-radius:12px; font-size:16px; font-weight:bold; cursor:pointer;">确认并模拟支付</button>
+        <button onclick="document.getElementById('pay-modal').style.display='none'" style="margin-top:10px; background:none; border:none; color:#bbb; cursor:pointer;">取消购买</button>
+    </div>
+</div>
+
+<script>
+    let currentOrder = null;
+
+    window.onload = function() {
+        const user = localStorage.getItem('currentUser');
+        if (!user) { location.href = "login.html"; return; }
+
+        document.getElementById('nav-user-name').innerText = user;
+        document.getElementById('avatar-char').innerText = user.charAt(0);
+
+        const idCard = localStorage.getItem('idCard');
+        if (!idCard || idCard === "null") { forceInputIdCard(); } else { loadMyRecords(); }
+    };
+
+    function toggleDropdown(e) {
+        e.stopPropagation();
+        const d = document.getElementById('userDropdown');
+        d.style.display = d.style.display === 'block' ? 'none' : 'block';
+    }
+
+    window.onclick = () => document.getElementById('userDropdown').style.display = 'none';
+
+    function logout() { localStorage.clear(); location.href = "login.html"; }
+
+    async function loadMyRecords() {
+        const idCard = localStorage.getItem('idCard');
+        const listDiv = document.getElementById('record-list');
+        listDiv.innerHTML = "<p style='text-align:center; padding:20px; color:#999;'>正在连接区块链共识节点...</p>";
+
+        try {
+            const res = await fetch('/api/health/all');
+            const data = await res.json();
+            const myData = data.filter(r => r.idCard === idCard).reverse();
+
+            if (myData.length === 0) {
+                listDiv.innerHTML = '<div class="medical-card" style="text-align:center; color:#999;">暂无诊断存证记录</div>';
+                return;
+            }
+
+            let officialHtml = ""; // 存放：医生录的正式病历
+            let applyHtml = "";    // 存放：你自己发起的购药申请
+
+            for (let r of myData) {
+
+                // -------------------------------------------------------
+                // 第一步：判断是不是“申请件”
+                // 只要疾病名称叫“超量购药申请”，它就是申请件
+                // -------------------------------------------------------
+                if (r.diseaseName === "超量购药申请") {
+                    let statusText = "⏳ 审核中";
+                    let bgColor = "#fff7e6"; // 默认橙色
+                    let textColor = "#ef6c00";
+
+                    // 根据后端传回来的 status 改颜色
+                    if (r.status === "已通过") {
+                        statusText = "✅ 已通过";
+                        bgColor = "#f6ffed"; // 变绿色
+                        textColor = "#2ecc71";
+                    } else if (r.status === "已驳回") {
+                        statusText = "❌ 已驳回";
+                        bgColor = "#fff1f0"; // 变红色
+                        textColor = "#e74c3c";
+                    }
+
+                    applyHtml += `
+                <div style="background:${bgColor}; padding:15px; border-radius:12px; margin-bottom:15px; border:1px solid rgba(0,0,0,0.05); position:relative; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
+                    <span style="position:absolute; top:12px; right:15px; color:${textColor}; font-size:12px; font-weight:bold; background:#fff; padding:2px 8px; border-radius:10px;">${statusText}</span>
+                    <h4 style="margin:0 0 8px 0; color:${textColor}; font-size:15px;">📝 超量购药申请</h4>
+                    <p style="margin:0; font-size:13px; color:#666; line-height:1.5;">${r.diagnosticDesc}</p>
+                    <div style="margin-top:10px; font-size:11px; color:#999;">申请状态：${statusText}</div>
+                </div>`;
+                    continue; // 申请件处理完了，跳过下面的逻辑
+                }
+
+                // -------------------------------------------------------
+                // 第二步：正式凭证的渲染逻辑（这里保持你原本的好代码不变）
+                // -------------------------------------------------------
+                const medMatch = (r.diagnosticDesc || "").match(/\]\s*([^\s(]+)/);
+                const medName = medMatch ? medMatch[1] : "未指定药品";
+
+                let qData = { bought:0, limit:0, remaining:0 };
+                try {
+                    const qRes = await fetch(`/api/health/get-remaining?idCard=${idCard}&medicineName=${encodeURIComponent(medName)}`);
+                    qData = await qRes.json();
+                } catch(e) {}
+
+                const percent = (qData.bought / qData.limit) * 100 || 0;
+
+                officialHtml += `
+            <div class="medical-card">
+                <div class="card-tag tag-normal">${r.status}</div>
+                <h3 style="margin:0 0 10px 0; color:var(--dark);">📋 ${r.diseaseName}</h3>
+                <p style="font-size:14px; color:#666; margin:0;">医嘱提示：${r.diagnosticDesc}</p>
+                <div class="quota-container">
+                    <div style="display:flex; justify-content:space-between; font-size:12px;">
+                        <span>💊 购药进度 (${medName})</span>
+                        <b style="color:${qData.remaining <= 0 ? 'var(--danger)' : 'var(--success)'}">剩余 ${qData.remaining} 盒</b>
+                    </div>
+                    <div class="bar-bg"><div class="bar-fill" style="width:${Math.min(percent, 100)}%; background:${percent>=100? 'var(--danger)':'var(--success)'}"></div></div>
+                </div>
+                <div class="hash-box">存证哈希: ${r.blockchainHash || '等待链上确认...'}</div>
+                <button onclick="openBuyModal('${idCard}', '${medName}', ${qData.remaining})"
+                    ${(qData.remaining <= 0 || !r.blockchainHash) ? 'disabled style="background:#ccc; cursor:not-allowed;"' : ''}
+                    style="width:100%; margin-top:15px; padding:12px; background:var(--warning); color:white; border:none; border-radius:10px; font-weight:bold;">
+                    ${qData.remaining <= 0 ? '🚫 本月限额已满' : '🛒 立即凭证购药'}
+                </button>
+            </div>`;
+            }
+
+            // -------------------------------------------------------
+            // 第三步：把两堆“积木”拼起来显示
+            // -------------------------------------------------------
+            let finalContent = "";
+            if (applyHtml) {
+                finalContent += `<div style="margin-bottom:25px;"><h3 style="font-size:16px; margin-bottom:15px;">📝 购药申请进度</h3>${applyHtml}</div>`;
+            }
+            if (officialHtml) {
+                finalContent += `<div><h3 style="font-size:16px; margin-bottom:15px;">📋 正式购药凭证</h3>${officialHtml}</div>`;
+            }
+            listDiv.innerHTML = finalContent || '<div class="medical-card" style="text-align:center; color:#999;">暂无有效记录</div>';
+
+        } catch(e) {
+            listDiv.innerHTML = "<p style='text-align:center; color:var(--danger);'>❌ 数据同步失败</p>";
+        }
+    }
+
+    function showMyQR() {
+        const idCard = localStorage.getItem('idCard');
+        document.getElementById('qr-modal').style.display = 'block';
+        const qrDiv = document.getElementById('qrcode');
+        qrDiv.innerHTML = "";
+        new QRCode(qrDiv, { text: idCard, width: 180, height: 180 });
+    }
+
+    function openBuyModal(id, med, rem) {
+        currentOrder = { id, med, rem };
+        document.getElementById('pay-med-name').innerText = med;
+        document.getElementById('modal-remain-val').innerText = rem;
+        document.getElementById('buy-quantity').value = 1;
+        document.getElementById('pay-modal').style.display = 'block';
+    }
+
+    async function finalProcess() {
+        const qty = parseInt(document.getElementById('buy-quantity').value);
+        const ship = document.querySelector('input[name="ship"]:checked').value;
+
+        // ✨ 核心逻辑改动：判断是否超量
+        if (qty > currentOrder.rem) {
+            // 关闭购药窗，打开审核窗
+            document.getElementById('pay-modal').style.display = 'none';
+            document.getElementById('audit-modal').style.display = 'block';
+            return;
+        }
+
+        // 正常购药逻辑（未超量）
+        const res = await fetch('/api/health/confirm-purchase', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ idCard: currentOrder.id, medicineName: currentOrder.med, amount: qty, remark: "在线支付-方式:"+ship })
+        });
+
+        if(res.ok) { alert("💰 支付成功！\n正在安排 " + ship); loadMyRecords(); }
+    }
+
+    async function submitToAudit() {
+        const reason = document.getElementById('audit-reason').value.trim();
+        if(!reason) return alert("请填写超量说明！");
+
+        const qty = document.getElementById('buy-quantity').value;
+
+        // 发送给后端，状态标记为“待审核”
+        const res = await fetch('/api/health/certify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                name: localStorage.getItem('currentUser'),
+                idCard: currentOrder.id,
+                diseaseName: "超量购药申请",
+                diagnosticDesc: `[申请购药:${currentOrder.med}] 数量:${qty} 盒 | 原因:${reason}`,
+                status: "待医生审核" // 关键状态，医生端会根据这个过滤
+            })
+        });
+
+        if(res.ok) {
+            alert("✅ 申请已提交！请等待医生审核。");
+            document.getElementById('audit-modal').style.display = 'none';
+            loadMyRecords(); // 刷新列表看状态
+        }
+    }
+
+    async function forceInputIdCard() {
+        const id = prompt("请输入18位身份证号：");
+        if(id && id.length === 18) {
+            await fetch('/api/user/bindIdCard', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({username:localStorage.getItem('currentUser'), idCard:id}) });
+            localStorage.setItem('idCard', id);
+            location.reload();
+        }
+    }
+</script>
+</body>
+</html>

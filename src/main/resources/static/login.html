@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>慢性病监测管理 - 登录</title>
+    <style>
+        :root {
+            --primary: #2575fc;
+            --secondary: #6a11cb;
+            --text-color: #2c3e50;
+            --accent: #3498db;
+        }
+
+        body {
+            margin: 0; padding: 0;
+            font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%);
+            height: 100vh; display: flex; justify-content: center; align-items: center;
+            overflow: hidden;
+        }
+
+        /* 磨砂玻璃容器 */
+        .login-container {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 50px 40px;
+            border-radius: 24px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+            width: 400px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+            position: relative;
+            z-index: 10;
+        }
+
+        .main-title {
+            font-size: 30px; font-weight: 800; color: var(--text-color);
+            margin-bottom: 5px; letter-spacing: 1px;
+        }
+
+        .sub-title {
+            color: #7f8c8d; font-size: 14px; margin-bottom: 40px; display: block;
+        }
+
+        .input-group { text-align: left; margin-bottom: 25px; }
+        label { display: block; margin-bottom: 8px; font-size: 13px; color: #666; font-weight: 600; }
+
+        input {
+            width: 100%; padding: 14px 18px; border: 1px solid #e0e0e0;
+            border-radius: 12px; font-size: 15px; box-sizing: border-box;
+            background: #f9fbfd; transition: 0.3s;
+        }
+
+        input:focus {
+            border-color: var(--primary); outline: none; background: #fff;
+            box-shadow: 0 0 0 4px rgba(37, 117, 252, 0.1);
+        }
+
+        .btn-login {
+            width: 100%; padding: 16px;
+            background: linear-gradient(to right, #6a11cb, #2575fc);
+            color: white; border: none; border-radius: 12px;
+            font-size: 16px; font-weight: 700; cursor: pointer;
+            transition: 0.3s; box-shadow: 0 5px 15px rgba(37, 117, 252, 0.3);
+        }
+
+        .btn-login:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(37, 117, 252, 0.4);
+        }
+
+        .footer { margin-top: 30px; font-size: 13px; color: #7f8c8d; }
+        .footer a { color: var(--primary); text-decoration: none; font-weight: 700; }
+
+        /* 背景装饰圆 */
+        .deco { position: absolute; border-radius: 50%; background: rgba(255,255,255,0.1); z-index: 1; }
+    </style>
+</head>
+<body>
+
+<div class="deco" style="width:500px; height:500px; top:-250px; left:-250px;"></div>
+<div class="deco" style="width:300px; height:300px; bottom:-150px; right:-150px;"></div>
+
+<div class="login-container">
+    <div style="font-size: 50px; margin-bottom: 10px;">🩺</div>
+    <h1 class="main-title">慢性病监测管理</h1>
+    <span class="sub-title">区块链数字身份安全访问</span>
+
+    <div class="input-group">
+        <label>账号</label>
+        <input type="text" id="username" placeholder="请输入用户名/手机号">
+    </div>
+
+    <div class="input-group">
+        <label>密码</label>
+        <input type="password" id="password" placeholder="••••••••">
+    </div>
+
+    <button class="btn-login" onclick="handleLogin()">即刻登录</button>
+
+    <div class="footer">
+        还没有加入体系？ <a href="register.html">创建数字身份</a>
+    </div>
+</div>
+
+<script>
+    async function handleLogin() {
+        const user = document.getElementById('username').value.trim();
+        const pass = document.getElementById('password').value.trim();
+
+        if (!user || !pass) {
+            alert("请输入完整的登录信息");
+            return;
+        }
+
+        // 1. 管理员判定 (保持你的硬编码逻辑，或者也走后端)
+        if (user.toLowerCase() === 'admin' && pass === 'admin123') {
+            localStorage.clear(); // 登录前清理旧缓存
+            localStorage.setItem('currentUser', '系统管理员');
+            localStorage.setItem('userRole', 0);
+            window.location.href = 'admin.html';
+            return;
+        }
+
+        // 2. 真实后端登录请求
+        try {
+            const response = await fetch('/api/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    username: user,
+                    password: pass
+                })
+            });
+
+            if (response.ok) {
+                const userData = await response.json(); // 后端返回的 User 对象
+
+                // ✨ 登录成功的关键：清空旧人数据，存入新人数据
+                localStorage.clear();
+                localStorage.setItem('currentUser', userData.username);
+                localStorage.setItem('idCard', userData.idCard); // 存入身份证，解决你“不用绑定”的问题
+                localStorage.setItem('userRole', userData.role);
+
+                // 3. 根据角色分流跳转
+                if (userData.role === 1) { // 医生
+                    alert("欢迎回来，" + userData.username + " 医师");
+                    window.location.href = 'doctor.html';
+                } else if (userData.role === 2) { // 患者
+                    alert("欢迎回来，" + userData.username + " 先生/女士");
+                    window.location.href = 'patient.html';
+                } else {
+                    window.location.href = 'admin.html';
+                }
+            } else {
+                alert("❌ 登录失败：用户名或密码错误");
+            }
+        } catch (error) {
+            console.error("登录请求出错:", error);
+            alert("❌ 无法连接到服务器");
+        }
+    }
+
+    // 监听回车键
+    document.addEventListener('keypress', function (e) {
+        if (e.key === 'Enter') handleLogin();
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <meta charset="UTF-8">
+    <title>医疗管理后台 - 医生专家端</title>
+    <style>
+        :root {
+            --primary-gradient: linear-gradient(135deg, #3498db, #2980b9);
+            --sidebar-dark: #2c3e50;
+            --bg-light: #f4f7f9;
+            --success: #2ecc71;
+            --warning: #e67e22;
+            --danger: #e74c3c;
+            --card-shadow: 0 4px 15px rgba(0,0,0,0.08);
+        }
+
+        body { font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif; background: var(--bg-light); display: flex; margin: 0; height: 100vh; overflow: hidden; }
+
+        /* 侧边栏美化 */
+        .sidebar { width: 260px; background: var(--sidebar-dark); color: white; padding: 0; position: fixed; height: 100%; box-shadow: 2px 0 10px rgba(0,0,0,0.1); z-index: 100; }
+        .sidebar-header { padding: 30px 20px; background: rgba(0,0,0,0.1); text-align: center; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        .sidebar h2 { margin: 0; font-size: 20px; letter-spacing: 1px; color: #ecf0f1; }
+
+        .menu-container { padding: 20px 15px; }
+        .menu-item { padding: 14px 20px; cursor: pointer; border-radius: 10px; transition: all 0.3s; margin-bottom: 8px; display: flex; align-items: center; gap: 12px; font-size: 15px; color: #bdc3c7; }
+        .menu-item:hover { background: rgba(255,255,255,0.05); color: white; transform: translateX(5px); }
+        .menu-item.active { background: var(--primary-gradient) !important; color: white; box-shadow: 0 4px 12px rgba(52,152,219,0.3); }
+
+        /* 主体内容区 */
+        .main-content { margin-left: 260px; padding: 30px 40px; width: calc(100% - 260px); overflow-y: auto; scroll-behavior: smooth; }
+
+        /* 卡片美化 */
+        .card { background: white; padding: 30px; border-radius: 18px; box-shadow: var(--card-shadow); display: none; border: 1px solid rgba(0,0,0,0.02); animation: fadeIn 0.4s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        h2.section-title { font-size: 22px; color: var(--sidebar-dark); margin-top: 0; margin-bottom: 25px; display: flex; align-items: center; gap: 10px; }
+
+        /* 表单控件美化 */
+        input, select, textarea { padding: 12px; border: 1px solid #e1e8ed; border-radius: 10px; font-size: 14px; outline: none; transition: 0.3s; background: #fcfcfc; }
+        input:focus, select:focus { border-color: #3498db; box-shadow: 0 0 0 3px rgba(52,152,219,0.1); background: white; }
+
+        /* 表格美化 */
+        table { width: 100%; border-collapse: separate; border-spacing: 0; margin-top: 20px; border-radius: 12px; overflow: hidden; border: 1px solid #eee; }
+        th { background: #f8f9fa; padding: 15px; font-weight: 600; color: #7f8c8d; text-align: left; font-size: 13px; text-transform: uppercase; }
+        td { padding: 15px; border-bottom: 1px solid #f1f4f6; color: #2c3e50; font-size: 14px; }
+        tr:last-child td { border-bottom: none; }
+        tr:hover td { background: #fdfdfe; }
+
+        /* 按钮美化 */
+        .btn-primary { background: var(--primary-gradient); color: white; border: none; padding: 12px 25px; border-radius: 10px; cursor: pointer; font-weight: 600; transition: 0.3s; }
+        .btn-primary:hover { opacity: 0.9; transform: translateY(-1px); box-shadow: 0 5px 15px rgba(52,152,219,0.3); }
+        .btn-add { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+
+        /* 配额条 */
+        .quota-box { background: #fffbe6; border: 1px solid #ffe58f; border-radius: 12px; padding: 20px; margin: 20px 0; }
+        .bar-bg { background: #e9ecef; height: 10px; border-radius: 5px; margin: 10px 0; overflow: hidden; }
+        .bar-fill { height: 100%; transition: 0.8s cubic-bezier(0.4, 0, 0.2, 1); }
+
+        .hash-tag { font-family: monospace; background: #f0f7ff; color: #3498db; padding: 4px 8px; border-radius: 4px; font-size: 12px; }
+        /* 在你的 style 标签里加上 */
+        #audit-tbody td { vertical-align: middle; }
+        .status-badge { padding: 4px 8px; border-radius: 4px; font-size: 12px; }
+        .status-badge.warning { background: #fffbe6; color: #faad14; border: 1px solid #ffe58f; }
+    </style>
+</head>
+<body>
+
+<div class="sidebar">
+    <div class="sidebar-header">
+        <h2>🏥 智慧医疗专家端</h2>
+    </div>
+    <div class="menu-container">
+        <div class="menu-item active" id="menu-dash" onclick="showSection('dash')"><span>📊</span> 综合诊断录入</div>
+        <div class="menu-item" id="menu-audit" onclick="showSection('audit')"><span>⚖️</span> 审核处理中心</div>
+        <div class="menu-item" id="menu-search" onclick="showSection('search')"><span>🔍</span> 老人情况查询</div>
+        <div class="menu-item" id="menu-med" onclick="showSection('med')"><span>💊</span> 药品目录管理</div>
+        <div class="menu-item" id="menu-profile" onclick="showSection('profile')"><span>👤</span> 账户管理</div>
+        <div class="menu-item" onclick="location.href='login.html'" style="margin-top: 40px; color: var(--danger); opacity: 0.8;"><span>🚪</span> 退出登录</div>
+    </div>
+</div>
+
+<div class="main-content">
+
+    <div id="dash-section" class="card" style="display: block;">
+        <h2 class="section-title">📊 综合诊断与处方录入</h2>
+
+        <div style="background:#fcfcfc; padding:25px; border-radius:15px; border: 1px solid #eee;">
+            <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 20px; margin-bottom: 25px;">
+                <div>
+                    <label style="font-size:13px; color:#7f8c8d; margin-bottom:8px; display:block;">患者姓名</label>
+                    <input type="text" id="p-name" placeholder="输入姓名" style="width:100%; box-sizing: border-box;">
+                </div>
+                <div>
+                    <label style="font-size:13px; color:#7f8c8d; margin-bottom:8px; display:block;">身份证号 (18位)</label>
+                    <input type="text" id="p-idcard" placeholder="请输入身份证号" style="width:100%; box-sizing: border-box;">
+                </div>
+            </div>
+
+            <div id="disease-list">
+                <div class="disease-item" style="background: white; padding: 20px; border-radius: 12px; border: 1px solid #edf2f7; margin-bottom: 15px; box-shadow: 0 2px 5px rgba(0,0,0,0.02);">
+                    <div style="display: flex; gap: 15px; margin-bottom: 15px;">
+                        <input list="disease-options" class="disease-input" placeholder="输入病症" style="flex:1;">
+                        <select class="med-select" style="flex:1;"><option value="">-- 选择对应药品 --</option></select>
+                        <button class="btn-primary btn-add" onclick="addDiseaseRow(this)" style="background:var(--success);">+</button>
+                    </div>
+                    <textarea class="med-diag" placeholder="详细诊断医嘱备注..." rows="2" style="width: 100%; box-sizing: border-box;"></textarea>
+                </div>
+            </div>
+
+            <button class="btn-primary" style="width:100%; padding: 18px;" onclick="submitData()">
+                🛡️ 提交处方并同步区块链存证
+            </button>
+        </div>
+
+        <datalist id="disease-options">
+            <option value="高血压"><option value="糖尿病"><option value="高脂血症"><option value="冠心病">
+        </datalist>
+
+        <table style="margin-top: 30px;">
+            <thead><tr><th>姓名</th><th>综合诊断明细</th><th>状态</th><th>区块链凭证</th></tr></thead>
+            <tbody id="health-tbody"></tbody>
+        </table>
+    </div>
+
+    <div id="audit-section" class="card">
+        <h2 class="section-title">⚖️ 处方药超量审核中心</h2>
+        <table>
+            <thead><tr><th>申请人</th><th>申请详情</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody id="audit-tbody"></tbody>
+        </table>
+    </div>
+
+    <div id="search-section" class="card">
+        <h2 class="section-title">🔍 老人健康情况核查</h2>
+        <div style="display: flex; gap: 15px; margin-bottom: 30px; background: #fff; padding: 20px; border-radius: 15px; border: 1px solid #eee;">
+            <input type="text" id="s-name" placeholder="姓名" style="flex:1">
+            <input type="text" id="s-idcard" placeholder="18位身份证号" style="flex:2">
+
+            <button class="btn-primary" onclick="startScanner()" style="background: #9b59b6;">📷 扫码查询</button>
+
+            <div id="reader" style="width: 100%; max-experimental-width: 400px; margin: 10px auto; display: none; border-radius: 12px; overflow: hidden; border: 2px solid #3498db;"></div>
+
+            <button class="btn-primary" onclick="queryElderInfo()">开始精准调档</button>
+        </div>
+
+        <div id="search-result" style="display:none; padding:30px; border:1px solid #e1e8ed; border-radius:18px; background:white;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+                <div>
+                    <h3 id="res-name" style="margin:0 0 10px 0; font-size:24px;">--</h3>
+                    <p style="margin:5px 0;">🩺 诊断：<span id="res-condition" style="color:var(--warning); font-weight:bold;">--</span></p>
+                    <p style="margin:5px 0;">💊 药品：<span id="res-med-name" style="font-weight:600;">--</span></p>
+                </div>
+                <div id="res-tag"></div>
+            </div>
+
+            <div id="quota-section" class="quota-box" style="display:none;">
+                <p style="margin:0; font-size:14px; font-weight:600; color:#856404;">📊 本月用药额度实时监测：</p>
+                <div class="bar-bg"><div id="quota-bar" class="bar-fill"></div></div>
+                <div style="display:flex; justify-content:space-between; font-size:13px;">
+                    <span>已领: <b id="res-bought" style="color:var(--danger);">0</b> / 限额: <span id="res-limit">0</span> <span id="res-unit">盒</span></span>
+                    <span>剩余可用: <strong id="res-remain" style="color:var(--success); font-size:16px;">0</strong></span>
+                </div>
+            </div>
+
+            <p style="font-size:12px; color:#999;">链上存证哈希：<span id="res-hash" class="hash-tag">--</span></p>
+
+            <div id="action-area" style="margin-top:25px; padding-top:20px; border-top:1px dashed #eee; display:none;">
+                <label style="font-weight:600;">🏥 本次线下给药：</label>
+                <input type="number" id="buy-amount" value="1" min="1" style="width: 80px; margin: 0 15px;">
+                <button class="btn-primary" onclick="executePurchase()" style="background:var(--success);">确认给药核销</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="med-section" class="card">
+        <h2 class="section-title">💊 药品目录库配置</h2>
+        <div style="background:#f8f9fa; padding:25px; border-radius:15px; display:flex; gap:15px; margin-bottom:25px;">
+            <input type="text" id="m-name" placeholder="药品全称" style="flex:3">
+            <input type="number" id="m-limit" placeholder="月限额" style="flex:1">
+            <select id="m-unit" style="flex:1">
+                <option value="盒">盒</option><option value="瓶">瓶</option><option value="袋">袋</option>
+            </select>
+            <button class="btn-primary" onclick="submitMedicine(event)">同步至目录</button>
+        </div>
+        <table>
+            <thead><tr><th>药品名称</th><th>每月配额上限</th></tr></thead>
+            <tbody id="med-tbody"></tbody>
+        </table>
+    </div>
+
+    <div id="profile-section" class="card">
+        <h2 class="section-title">👤 医师账户信息</h2>
+        <div style="background:white; padding:30px; border-radius:15px; border:1px solid #eee;">
+            <p id="profile-username" style="font-size:20px; font-weight:bold; color:var(--sidebar-dark);"></p>
+            <hr style="border:0; border-top:1px solid #f0f0f0; margin:20px 0;">
+            <p>🏥 执业机构：第一人民医院</p>
+            <p>🛡️ 资质授权：区块链医疗数据读写权限 (Level 3)</p>
+            <p>📅 登录时间：<span id="login-time"></span></p>
+        </div>
+    </div>
+
+</div>
+
+<script>
+        // 1. 初始化与基础导航
+        window.onload = function() {
+        if (!localStorage.getItem('currentUser')) { location.href = "login.html"; }
+        document.getElementById('login-time').innerText = new Date().toLocaleString();
+        showSection('dash');
+    };
+
+        function showSection(sectionId) {
+        document.querySelectorAll('.card').forEach(c => c.style.display = 'none');
+        document.getElementById(sectionId + '-section').style.display = 'block';
+        document.querySelectorAll('.menu-item').forEach(m => m.classList.remove('active'));
+        document.getElementById('menu-' + sectionId).classList.add('active');
+
+        if (sectionId === 'dash') loadHealthData();
+        if (sectionId === 'audit') loadPendingAudits();
+        if (sectionId === 'med') loadMedicines();
+        if (sectionId === 'profile') document.getElementById('profile-username').innerText = "当前医师：" + localStorage.getItem('currentUser');
+
+        // 每次切换时都尝试刷新药品下拉框
+        fillMedicineSelect();
+    }
+
+        // 2. 核心数据加载：诊断录入页面 (过滤掉申请件)
+        async function loadHealthData() {
+            try {
+                const res = await fetch('/api/health/all');
+                const data = await res.json();
+                const tbody = document.getElementById('health-tbody');
+
+                // ✨ 宽容判定：只要不包含“申请”两个字，就视为正式病历
+                const normalRecords = data.filter(r =>
+                    r.status === "正常" && r.diseaseName !== "超量购药申请"
+                );
+
+                if (normalRecords.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:#999; padding:20px;">暂无正式诊断记录</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = normalRecords.reverse().slice(0, 10).map(r => `
+            <tr>
+                <td>${r.name}</td>
+                <td>${r.diagnosticDesc}</td>
+                <td><span style="color:var(--success)">● 正式存证</span></td>
+                <td><small class="hash-tag">${r.blockchainHash ? r.blockchainHash.substring(0,10)+'...' : '同步中'}</small></td>
+            </tr>
+        `).join('');
+            } catch (e) { console.error(e); }
+        }
+
+        // 3. 核心数据加载：审核处理中心 (只显示申请件)
+        async function loadPendingAudits() {
+            try {
+                const res = await fetch('/api/health/all');
+                const data = await res.json();
+                const tbody = document.getElementById('audit-tbody');
+
+                // ✨ 逻辑更新：只抓取真正的“待审核”记录
+                const pendingData = data.filter(r => r.status === "待医生审核");
+
+                if (pendingData.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:#999; padding:40px;">☕ 目前没有待处理的超量申请</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = pendingData.reverse().map(r => {
+                    return `
+        <tr>
+            <td>
+                <strong style="color:var(--sidebar-dark)">${r.name}</strong><br>
+                <small style="color:#999; font-family:monospace;">${r.idCard}</small>
+            </td>
+            <td>
+                <div style="font-size:13px; color:#666; background:#fffbe6; padding:10px; border-radius:8px; border:1px solid #ffe58f; line-height:1.4;">
+                    ${r.diagnosticDesc}
+                </div>
+            </td>
+            <td>
+                <span style="background:#fff7e6; color:#ef6c00; padding:4px 8px; border-radius:6px; font-size:12px; font-weight:bold; border:1px solid #ffe58f;">
+                    ⏳ 待审核
+                </span>
+            </td>
+            <td>
+                <button class="btn-primary"
+                        style="padding:8px 15px; font-size:12px; background:var(--success); border:none; border-radius:8px; cursor:pointer;"
+                        onclick="handleAudit('${r.id}', 'approve')">
+                    ✅ 核准上链
+                </button>
+                <button style="padding:8px 15px; font-size:12px; background:#f5222d; border:none; color:white; border-radius:8px; margin-left:5px; cursor:pointer;"
+                        onclick="handleAudit('${r.id}', 'reject')">
+                    驳回
+                </button>
+            </td>
+        </tr>
+    `;
+                }).join('');
+            } catch (e) {
+                console.error("加载列表失败:", e);
+                tbody.innerHTML = '<tr><td colspan="4">❌ 加载失败</td></tr>';
+            }
+        }
+
+        // ✨ 新的处理函数：直接操作已有记录
+        async function handleAudit(recordId, action) {
+            const actionText = action === 'approve' ? "核准上链" : "驳回申请";
+            if (!confirm(`确定要 ${actionText} 吗？`)) return;
+
+            try {
+                const res = await fetch('/api/health/audit-process', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        id: recordId,
+                        action: action // 对应后端的 'approve' 或 'reject'
+                    })
+                });
+
+                if (res.ok) {
+                    alert("操作成功！状态已同步。");
+                    loadPendingAudits(); // 刷新列表，处理完的记录会消失
+                } else {
+                    alert("操作失败，请检查后端接口");
+                }
+            } catch (e) {
+                alert("网络异常");
+            }
+        }
+
+        // 5. 诊断录入逻辑
+        async function submitData() {
+        const name = document.getElementById('p-name').value.trim();
+        const idCard = document.getElementById('p-idcard').value.trim();
+        if (!name || idCard.length !== 18) return alert("⚠️ 请输入完整信息（身份证18位）");
+
+        const items = document.querySelectorAll('.disease-item');
+        let details = [];
+        let diseaseList = [];
+
+        items.forEach(item => {
+        const disease = item.querySelector('.disease-input').value.trim();
+        const med = item.querySelector('.med-select').value;
+        const diag = item.querySelector('.med-diag').value.trim();
+        if (disease && med) {
+        diseaseList.push(disease);
+        details.push(`[${disease}] ${med} (${diag || '无备注'})`);
+    }
+    });
+
+        if (details.length === 0) return alert("⚠️ 请录入有效诊断");
+
+        try {
+        const res = await fetch('/api/health/certify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, idCard, diseaseName: diseaseList.join(", "), diagnosticDesc: details.join(" | "), doctorName: localStorage.getItem('currentUser'), status: "正常" })
+    });
+        if (res.ok) { alert("✅ 区块链存证成功！"); showSection('dash'); }
+    } catch (e) { alert("🚨 提交失败"); }
+    }
+
+        // 6. 老人情况查询与购药核销
+        async function queryElderInfo() {
+        const sName = document.getElementById('s-name').value.trim();
+        const sIdCard = document.getElementById('s-idcard').value.trim();
+        try {
+        const res = await fetch('/api/health/all');
+        const all = await res.json();
+        // 查询时也过滤掉申请件，只看正式诊断
+        const result = all.find(r => (sIdCard ? r.idCard === sIdCard : r.name === sName) && !r.diagnosticDesc.includes("[申请购药"));
+        const resPanel = document.getElementById('search-result');
+
+        if (result) {
+        const medMatch = (result.diagnosticDesc || "").match(/\]\s*([^\s(]+)/);
+        const medName = medMatch ? medMatch[1] : "";
+
+        document.getElementById('res-name').innerText = result.name;
+        document.getElementById('res-condition').innerText = result.diseaseName;
+        document.getElementById('res-med-name').innerText = medName || "未指定药品";
+        document.getElementById('res-hash').innerText = result.blockchainHash || "同步中...";
+
+        if (medName) {
+        const qRes = await fetch(`/api/health/get-remaining?idCard=${result.idCard}&medicineName=${encodeURIComponent(medName)}`);
+        const qData = await qRes.json();
+        document.getElementById('quota-section').style.display = 'block';
+        document.getElementById('res-bought').innerText = qData.bought;
+        document.getElementById('res-limit').innerText = qData.limit;
+        document.getElementById('res-remain').innerText = qData.remaining;
+        document.getElementById('res-unit').innerText = qData.unit || '盒';
+        const percent = (qData.bought / qData.limit) * 100;
+        document.getElementById('quota-bar').style.width = Math.min(percent, 100) + "%";
+    }
+        resPanel.style.display = 'block';
+        document.getElementById('action-area').style.display = 'block';
+    } else { alert("未找到正式处方记录"); }
+    } catch (e) { alert("查询出错"); }
+    }
+
+        // 7. 药品管理
+        async function loadMedicines() {
+        const res = await fetch('/api/health/all-medicines');
+        const meds = await res.json();
+        document.getElementById('med-tbody').innerHTML = meds.map(m => `<tr><td><b>${m.medicineName}</b></td><td>${m.maxMonthlyLimit}</td></tr>`).join('');
+    }
+
+        async function fillMedicineSelect() {
+        const res = await fetch('/api/health/all-medicines');
+        const meds = await res.json();
+        document.querySelectorAll('.med-select').forEach(sel => {
+        const currentVal = sel.value;
+        sel.innerHTML = '<option value="">-- 选择对应药品 --</option>' + meds.map(m => `<option value="${m.medicineName}">${m.medicineName}</option>`).join('');
+        sel.value = currentVal;
+    });
+    }
+
+        async function submitMedicine(e) {
+        e.preventDefault();
+        const name = document.getElementById('m-name').value;
+        const limit = document.getElementById('m-limit').value;
+        const unit = document.getElementById('m-unit').value;
+        if(!name || !limit) return;
+        const res = await fetch('/api/health/add-medicine', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ medicineName: name, maxMonthlyLimit: limit + unit }) });
+        if(res.ok) { alert("录入成功"); loadMedicines(); }
+    }
+
+        // 8. 辅助功能 (扫码与行增加)
+        function addDiseaseRow(btn) {
+        const container = document.getElementById('disease-list');
+        const row = container.querySelector('.disease-item').cloneNode(true);
+        row.querySelectorAll('input, textarea').forEach(i => i.value = '');
+        const abtn = row.querySelector('.btn-add');
+        abtn.innerText = '-'; abtn.style.background = 'var(--danger)';
+        abtn.onclick = () => row.remove();
+        container.appendChild(row);
+        fillMedicineSelect();
+    }
+
+        let html5QrCode = null;
+        function startScanner() {
+        document.getElementById('reader').style.display = 'block';
+        html5QrCode = new Html5Qrcode("reader");
+        html5QrCode.start({ facingMode: "environment" }, { fps: 10, qrbox: 250 }, (txt) => {
+        document.getElementById('s-idcard').value = txt;
+        stopScanner();
+        queryElderInfo();
+    }).catch(() => alert("相机开启失败"));
+    }
+
+        function stopScanner() {
+        if (html5QrCode) html5QrCode.stop().then(() => document.getElementById('reader').style.display = 'none');
+    }
+</script>
+</body>
+</html>
